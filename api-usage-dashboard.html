@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Usage Dashboard</title>
+  <style>
+    /* ── Reset & Base ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #151820;
+      --surface2: #1d2130;
+      --border: #2a2f42;
+      --text: #e2e6f0;
+      --muted: #6b7394;
+      --accent: #5b8dee;
+
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --green-bg: rgba(52, 211, 153, 0.12);
+      --yellow-bg: rgba(251, 191, 36, 0.12);
+      --red-bg: rgba(248, 113, 113, 0.12);
+
+      --anthropic: #d97f4b;   /* Anthropic brand-ish orange */
+      --openai: #74aa9c;      /* OpenAI teal-ish */
+
+      --radius: 12px;
+      --radius-sm: 6px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Layout ────────────────────────────────────────────────────── */
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .header-icon {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--anthropic), var(--openai));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+
+    .header-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .refresh-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .refresh-btn:hover { background: var(--border); }
+    .refresh-btn:active { transform: scale(0.97); }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      flex-shrink: 0;
+    }
+    .status-dot.error { background: var(--red); box-shadow: 0 0 6px var(--red); }
+    .status-dot.loading { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Timer bar ──────────────────────────────────────────────────── */
+    .refresh-bar-wrap {
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .refresh-bar {
+      height: 100%;
+      background: var(--accent);
+      width: 100%;
+      transition: width 1s linear;
+      border-radius: 2px;
+    }
+
+    /* ── Grid ───────────────────────────────────────────────────────── */
+    .providers-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 640px) {
+      .providers-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Card ───────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .provider-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .provider-badge.anthropic {
+      background: rgba(217, 127, 75, 0.15);
+      border: 1px solid rgba(217, 127, 75, 0.3);
+    }
+    .provider-badge.openai {
+      background: rgba(116, 170, 156, 0.15);
+      border: 1px solid rgba(116, 170, 156, 0.3);
+    }
+
+    .provider-name {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+    }
+    .provider-name.anthropic { color: var(--anthropic); }
+    .provider-name.openai { color: var(--openai); }
+
+    .provider-period {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .card-body {
+      padding: 20px;
+    }
+
+    /* ── Stats ──────────────────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+    .stat-value.highlight { color: var(--accent); }
+    .stat-value.cost { color: var(--green); }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Progress bar ───────────────────────────────────────────────── */
+    .progress-section {
+      margin-bottom: 18px;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .progress-title {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .progress-pct {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .progress-pct.green { color: var(--green); }
+    .progress-pct.yellow { color: var(--yellow); }
+    .progress-pct.red { color: var(--red); }
+
+    .progress-track {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+    .progress-fill.green { background: var(--green); box-shadow: 0 0 8px rgba(52,211,153,0.4); }
+    .progress-fill.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(251,191,36,0.4); }
+    .progress-fill.red { background: var(--red); box-shadow: 0 0 8px rgba(248,113,113,0.4); }
+
+    /* ── Unavailable state ──────────────────────────────────────────── */
+    .unavailable {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .unavailable-icon {
+      font-size: 32px;
+      margin-bottom: 4px;
+    }
+
+    .unavailable-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--yellow);
+    }
+
+    .unavailable-msg {
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 280px;
+      line-height: 1.6;
+    }
+
+    .unavailable-hint {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      max-width: 300px;
+      line-height: 1.6;
+    }
+
+    .dashboard-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-decoration: none;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.15s;
+      margin-top: 4px;
+    }
+    .dashboard-link:hover { background: var(--border); }
+
+    /* ── Footer ─────────────────────────────────────────────────────── */
+    .card-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .last-updated {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── Loading skeleton ───────────────────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+      height: 1em;
+      width: 80%;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ── Token breakdown ────────────────────────────────────────────── */
+    .token-breakdown {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .token-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* ── Raw data section ───────────────────────────────────────────── */
+    .raw-data {
+      margin-top: 16px;
+    }
+
+    .raw-toggle {
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      text-decoration: underline;
+    }
+
+    .raw-pre {
+      margin-top: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Monaco', monospace;
+      overflow: auto;
+      max-height: 200px;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+
+    /* ── Global footer ──────────────────────────────────────────────── */
+    .global-footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <div class="header-icon">📊</div>
+        <div>
+          <h1>API Usage</h1>
+          <div class="header-subtitle">Live token &amp; cost tracking · auto-refreshes every 30s</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="status-dot loading" id="statusDot"></div>
+        <button class="refresh-btn" onclick="fetchNow()">
+          <span id="refreshIcon">↻</span> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Countdown bar -->
+    <div class="refresh-bar-wrap">
+      <div class="refresh-bar" id="refreshBar"></div>
+    </div>
+
+    <!-- Cards -->
+    <div class="providers-grid">
+      <!-- Anthropic -->
+      <div class="card" id="anthropicCard">
+        <div class="card-header">
+          <div class="provider-badge anthropic">🔶</div>
+          <div>
+            <div class="provider-name anthropic">Anthropic</div>
+            <div class="provider-period" id="anthropicPeriod">Loading…</div>
+          </div>
+        </div>
+        <div class="card-body" id="anthropicBody">
+          <div class="skeleton" style="margin-bottom:12px;height:50px;width:100%"></div>
+          <div class="skeleton" style="margin-bottom:12px;height:50px;width:100%"></div>
+          <div class="skeleton" style="height:24px;width:100%"></div>
+        </div>
+        <div class="card-footer">
+          <span class="last-updated" id="anthropicUpdated">—</span>
+          <a class="dashboard-link" href="https://console.anthropic.com/settings/usage" target="_blank">Console ↗</a>
+        </div>
+      </div>
+
+      <!-- OpenAI -->
+      <div class="card" id="openaiCard">
+        <div class="card-header">
+          <div class="provider-badge openai">🟢</div>
+          <div>
+            <div class="provider-name openai">OpenAI</div>
+            <div class="provider-period" id="openaiPeriod">Loading…</div>
+          </div>
+        </div>
+        <div class="card-body" id="openaiBody">
+          <div class="skeleton" style="margin-bottom:12px;height:50px;width:100%"></div>
+          <div class="skeleton" style="margin-bottom:12px;height:50px;width:100%"></div>
+          <div class="skeleton" style="height:24px;width:100%"></div>
+        </div>
+        <div class="card-footer">
+          <span class="last-updated" id="openaiUpdated">—</span>
+          <a class="dashboard-link" href="https://platform.openai.com/usage" target="_blank">Platform ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="global-footer">
+      Server: <code>http://localhost:7801</code> · Cache: 60s
+    </div>
+  </div>
+
+  <script>
+    const SERVER = 'http://localhost:7801';
+    const REFRESH_MS = 30_000;
+    let countdown = REFRESH_MS;
+    let timer = null;
+
+    // ── Formatting helpers ──────────────────────────────────────────────────
+
+    function fmtTokens(n) {
+      if (n == null || n === undefined) return '—';
+      if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+      if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
+      return String(n);
+    }
+
+    function fmtCost(n) {
+      if (n == null || n === undefined) return '—';
+      if (n < 0.01) return '$' + n.toFixed(4);
+      return '$' + n.toFixed(2);
+    }
+
+    function fmtTs(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      } catch { return iso; }
+    }
+
+    function monthPeriod() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const opts = { month: 'short', day: 'numeric' };
+      return start.toLocaleDateString(undefined, opts) + ' – Today';
+    }
+
+    function pctClass(pct) {
+      if (pct < 70) return 'green';
+      if (pct < 90) return 'yellow';
+      return 'red';
+    }
+
+    // ── Progress bar HTML ────────────────────────────────────────────────────
+
+    function progressBarHtml(used, limit, label) {
+      if (limit == null || limit <= 0) {
+        return `<div class="progress-section">
+          <div class="progress-labels">
+            <span class="progress-title">${label}</span>
+            <span class="progress-pct green">No limit set</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill green" style="width: 100%; opacity: 0.3;"></div>
+          </div>
+        </div>`;
+      }
+      const pct = Math.min(100, Math.round((used / limit) * 100));
+      const cls = pctClass(pct);
+      return `<div class="progress-section">
+        <div class="progress-labels">
+          <span class="progress-title">${label} · Limit: ${typeof limit === 'number' && limit > 10 ? fmtTokens(limit) : ('$' + Number(limit).toFixed(2))}</span>
+          <span class="progress-pct ${cls}">${pct}%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill ${cls}" style="width: ${pct}%;"></div>
+        </div>
+      </div>`;
+    }
+
+    // ── Render Anthropic ─────────────────────────────────────────────────────
+
+    function renderAnthropic(data) {
+      const body = document.getElementById('anthropicBody');
+      const updated = document.getElementById('anthropicUpdated');
+      const period = document.getElementById('anthropicPeriod');
+
+      period.textContent = monthPeriod();
+      updated.textContent = 'Updated: ' + fmtTs(data.timestamp || new Date().toISOString());
+
+      if (!data.available) {
+        body.innerHTML = unavailableHtml(data, 'https://console.anthropic.com/settings/usage', 'console.anthropic.com');
+        return;
+      }
+
+      const tokens = data.total_tokens;
+      const cost = data.estimated_cost_usd;
+      const limit = data.limit_usd;
+
+      let progressHtml = '';
+      if (limit != null) {
+        progressHtml = progressBarHtml(cost, limit, 'Budget used');
+      } else if (tokens != null) {
+        progressHtml = `<div class="progress-section">
+          <div class="progress-labels">
+            <span class="progress-title">Usage (no quota set)</span>
+            <span class="progress-pct green">—</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill green" style="width: 100%; opacity: 0.2;"></div>
+          </div>
+        </div>`;
+      }
+
+      const tokenBreakdown = (data.input_tokens != null || data.output_tokens != null)
+        ? `<div class="token-breakdown">
+            <span class="token-chip">↑ In: ${fmtTokens(data.input_tokens)}</span>
+            <span class="token-chip">↓ Out: ${fmtTokens(data.output_tokens)}</span>
+          </div>` : '';
+
+      body.innerHTML = `
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">Tokens this month</div>
+            <div class="stat-value highlight">${fmtTokens(tokens)}</div>
+            ${tokenBreakdown}
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Estimated cost</div>
+            <div class="stat-value cost">${fmtCost(cost)}</div>
+            <div class="stat-sub">${limit != null ? 'Limit: $' + Number(limit).toFixed(2) : 'No limit set'}</div>
+          </div>
+        </div>
+        ${progressHtml}
+        ${data.raw ? rawDataHtml(data.raw, 'raw-anthropic') : ''}
+      `;
+    }
+
+    // ── Render OpenAI ────────────────────────────────────────────────────────
+
+    function renderOpenAI(data) {
+      const body = document.getElementById('openaiBody');
+      const updated = document.getElementById('openaiUpdated');
+      const period = document.getElementById('openaiPeriod');
+
+      period.textContent = monthPeriod();
+      updated.textContent = 'Updated: ' + fmtTs(data.timestamp || new Date().toISOString());
+
+      if (!data.available) {
+        body.innerHTML = unavailableHtml(data, 'https://platform.openai.com/usage', 'platform.openai.com');
+        return;
+      }
+
+      const tokens = data.total_tokens;
+      const cost = data.estimated_cost_usd;
+      const limit = data.limit_usd;
+
+      let progressHtml = '';
+      if (limit != null) {
+        progressHtml = progressBarHtml(cost, limit, 'Budget used');
+      } else if (cost != null) {
+        progressHtml = `<div class="progress-section">
+          <div class="progress-labels">
+            <span class="progress-title">Cost this month (no limit set)</span>
+            <span class="progress-pct green">—</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill green" style="width: 100%; opacity: 0.2;"></div>
+          </div>
+        </div>`;
+      }
+
+      const tokenBreakdown = (data.input_tokens != null || data.output_tokens != null)
+        ? `<div class="token-breakdown">
+            <span class="token-chip">↑ In: ${fmtTokens(data.input_tokens)}</span>
+            <span class="token-chip">↓ Out: ${fmtTokens(data.output_tokens)}</span>
+          </div>` : '';
+
+      const modelsHtml = data.models && data.models.length
+        ? `<div class="stat-sub" style="margin-top:4px">Models: ${data.models.slice(0,3).join(', ')}${data.models.length > 3 ? ' +more' : ''}</div>`
+        : '';
+
+      body.innerHTML = `
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">Tokens this month</div>
+            <div class="stat-value highlight">${tokens != null ? fmtTokens(tokens) : '—'}</div>
+            ${tokenBreakdown}
+            ${modelsHtml}
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Estimated cost</div>
+            <div class="stat-value cost">${fmtCost(cost)}</div>
+            <div class="stat-sub">${limit != null ? 'Limit: $' + Number(limit).toFixed(2) : 'No limit set'}</div>
+          </div>
+        </div>
+        ${progressHtml}
+      `;
+    }
+
+    // ── Unavailable state ────────────────────────────────────────────────────
+
+    function unavailableHtml(data, dashUrl, dashLabel) {
+      const hint = data.hint
+        ? `<div class="unavailable-hint">💡 ${escHtml(data.hint)}</div>` : '';
+
+      return `<div class="unavailable">
+        <div class="unavailable-icon">🔐</div>
+        <div class="unavailable-title">${escHtml(data.error || 'Data unavailable')}</div>
+        ${data.details ? `<div class="unavailable-msg">${escHtml(data.details)}</div>` : ''}
+        ${hint}
+        <a class="dashboard-link" href="${dashUrl}" target="_blank">View on ${dashLabel} ↗</a>
+      </div>`;
+    }
+
+    function rawDataHtml(raw, id) {
+      return `<div class="raw-data">
+        <button class="raw-toggle" onclick="toggleRaw('${id}')">show raw response</button>
+        <pre class="raw-pre" id="${id}" style="display:none">${escHtml(JSON.stringify(raw, null, 2))}</pre>
+      </div>`;
+    }
+
+    function toggleRaw(id) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    // ── Fetch & render ───────────────────────────────────────────────────────
+
+    async function fetchNow() {
+      const dot = document.getElementById('statusDot');
+      const icon = document.getElementById('refreshIcon');
+      dot.className = 'status-dot loading';
+      icon.textContent = '⟳';
+
+      try {
+        const res = await fetch(`${SERVER}/usage`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        renderAnthropic(data.anthropic || { available: false, error: 'No data' });
+        renderOpenAI(data.openai || { available: false, error: 'No data' });
+
+        dot.className = 'status-dot';
+        icon.textContent = '↻';
+        resetCountdown();
+      } catch (err) {
+        dot.className = 'status-dot error';
+        icon.textContent = '↻';
+        console.error('Fetch error:', err);
+
+        // Show server-down state in both cards
+        const errHtml = `<div class="unavailable">
+          <div class="unavailable-icon">🔌</div>
+          <div class="unavailable-title">Server not reachable</div>
+          <div class="unavailable-msg">Start the server: <code>python3 api-usage-server.py</code></div>
+        </div>`;
+        document.getElementById('anthropicBody').innerHTML = errHtml;
+        document.getElementById('openaiBody').innerHTML = errHtml;
+      }
+    }
+
+    // ── Countdown timer ──────────────────────────────────────────────────────
+
+    function resetCountdown() {
+      countdown = REFRESH_MS;
+      updateBar();
+    }
+
+    function updateBar() {
+      const pct = (countdown / REFRESH_MS) * 100;
+      document.getElementById('refreshBar').style.width = pct + '%';
+    }
+
+    function tick() {
+      countdown -= 1000;
+      if (countdown <= 0) {
+        countdown = REFRESH_MS;
+        fetchNow();
+      } else {
+        updateBar();
+      }
+    }
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+
+    document.getElementById('anthropicPeriod').textContent = monthPeriod();
+    document.getElementById('openaiPeriod').textContent = monthPeriod();
+
+    fetchNow();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
